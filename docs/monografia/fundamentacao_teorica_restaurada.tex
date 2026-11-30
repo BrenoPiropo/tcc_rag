@@ -4,7 +4,7 @@ A recuperação de informação é a área responsável pelo estudo de métodos 
 
 Um sistema de recuperação normalmente recebe uma consulta, compara sua representação com um índice do corpus e produz uma lista ordenada de documentos ou trechos. Esse processo envolve decisões sobre pré-processamento, indexação, função de similaridade e ranqueamento. A qualidade da resposta depende tanto da cobertura do corpus quanto da capacidade do mecanismo de posicionar as evidências relevantes entre os primeiros resultados. Por essa razão, a avaliação deve considerar não somente se um documento foi encontrado, mas também sua posição no \textit{ranking}.
 
-Neste trabalho, o corpus é formado pelos trabalhos publicados nos Anais da SIC UESC. A necessidade de recuperar informação surge porque a leitura manual de milhares de documentos não é viável para consultas exploratórias. O sistema proposto procura reduzir esse esforço ao selecionar trechos potencialmente relevantes e preservar sua ligação com edição, título, autoria, curso, departamento, orientador, página e arquivo de origem.
+Neste trabalho, o corpus é formado pelos trabalhos publicados nos Anais da SIC/UESC. A necessidade de recuperar informação surge porque a leitura manual de milhares de documentos não é viável para consultas exploratórias. O sistema proposto procura reduzir esse esforço ao selecionar fragmentos potencialmente relevantes e preservar sua ligação com edição, título, autoria, curso, departamento, orientador, página e arquivo de origem.
 
 \section{Busca semântica}
 
@@ -12,7 +12,7 @@ A busca semântica procura recuperar documentos com base na proximidade de signi
 
 Essa estratégia pode recuperar um trabalho relevante mesmo quando ele utiliza termos diferentes daqueles empregados na pergunta. O método é particularmente útil na literatura científica, em que um mesmo conceito pode aparecer por meio de siglas, sinônimos ou terminologias específicas de diferentes áreas. Trabalhos sobre recuperação densa demonstram que representações aprendidas podem ser utilizadas para recuperar passagens relacionadas a perguntas em linguagem natural \cite{karpukhin2020dpr}.
 
-A qualidade da busca semântica depende do modelo de \textit{embeddings}, do domínio e da segmentação dos documentos. A Figura~\ref{fig:busca-semantica} mostra como a proximidade vetorial ordena os fragmentos candidatos. A relevância dos trechos foi avaliada por julgamento humano. As perguntas relacionais e agregadas foram encaminhadas a consultas estruturadas.
+A qualidade da busca semântica depende do modelo de \textit{embeddings}, do domínio e da segmentação dos documentos. A Figura~\ref{fig:busca-semantica} mostra como a proximidade vetorial ordena os fragmentos candidatos. A relevância dos fragmentos foi avaliada por julgamento humano. As perguntas relacionais e agregadas foram encaminhadas a consultas estruturadas.
 
 \begin{figure}[!htbp]
 \centering
@@ -85,7 +85,7 @@ Modelos de linguagem estimam a probabilidade de sequências de unidades textuais
 
 Apesar da capacidade linguística, uma LLM não funciona como uma base de dados precisa. O modelo pode produzir afirmações plausíveis que não estão apoiadas por evidências, utilizar conhecimento desatualizado ou responder de maneira inadequada quando a pergunta exige informações muito específicas. A fluência da saída, portanto, não deve ser interpretada automaticamente como correção factual.
 
-No sistema proposto, a LLM não é retreinada com os trabalhos dos Anais. Os trechos são recuperados no momento da consulta e inseridos no contexto fornecido ao modelo. A função da LLM é organizar uma resposta a partir dessas evidências, indicando as fontes utilizadas e declarando insuficiência quando o contexto não sustenta uma conclusão. Essa separação entre recuperação e geração é essencial para compreender o experimento e suas limitações.
+No sistema proposto, a LLM não é retreinada com os trabalhos dos Anais. Durante a consulta, o sistema recupera os fragmentos e fornece ao modelo as páginas correspondentes às fontes selecionadas. A função da LLM é organizar uma resposta a partir dessas evidências, indicando as fontes utilizadas e declarando insuficiência quando o contexto não sustenta uma conclusão. Essa separação entre recuperação e geração é essencial para compreender o experimento e suas limitações.
 
 \section{Embeddings}
 
@@ -93,13 +93,13 @@ No sistema proposto, a LLM não é retreinada com os trabalhos dos Anais. Os tre
 
 Modelos como o Sentence-BERT foram desenvolvidos para produzir representações de sentenças adequadas à comparação por similaridade, reduzindo o custo de comparar pares de textos individualmente \cite{reimers2019sbert}. Em uma aplicação de recuperação, os vetores dos documentos podem ser calculados previamente, enquanto apenas a consulta precisa ser convertida durante a busca.
 
-Neste trabalho, cada trecho do corpus é representado pelo BAAI/bge-m3, modelo multilíngue que admite recuperação densa, esparsa e multivetorial, além de entradas de diferentes granularidades \cite{chen2024bgem3}. O projeto utiliza exclusivamente a saída densa de 1.024 dimensões. Os vetores são normalizados e comparados por distância de cosseno. A pontuação resultante ordena os trechos, mas não constitui, isoladamente, prova de relevância; essa interpretação depende da análise experimental e do julgamento humano.
+Neste trabalho, cada fragmento do corpus é representado pelo BGE-M3, modelo multilíngue que admite recuperação densa, esparsa e multivetorial, além de entradas de diferentes granularidades \cite{chen2024bgem3}. O projeto utiliza exclusivamente a saída densa de 1.024 dimensões. Os vetores são normalizados e comparados por distância de cosseno. A pontuação resultante ordena os fragmentos, mas não constitui, isoladamente, prova de relevância; essa interpretação depende da análise experimental e do julgamento humano.
 
 A revisão do modelo foi fixada em \texttt{5617a9f6\allowbreak 1b028005\allowbreak a4858fda\allowbreak c845db40\allowbreak 6aefb181}. Essa identificação evita que uma atualização posterior do repositório altere silenciosamente o comportamento do experimento. O tokenizador da mesma revisão foi aplicado aos 7.276 fragmentos: o maior apresentou 804 \textit{tokens}, abaixo do limite operacional de 1.024 adotado no projeto, e nenhum vetor foi gerado a partir de entrada truncada.
 
 \section{Banco de dados vetorial}
 
-Um banco de dados vetorial é uma estrutura destinada ao armazenamento e à recuperação de vetores associados a objetos e metadados. No contexto documental, cada vetor deve permanecer ligado ao trecho original, ao documento, à página e às informações necessárias para rastrear a fonte. Essa associação permite que o sistema localize vetores semelhantes e apresente ao usuário o conteúdo textual correspondente.
+Um banco de dados vetorial é uma estrutura destinada ao armazenamento e à recuperação de vetores associados a objetos e metadados. No contexto documental, cada vetor deve permanecer ligado ao fragmento original, ao documento, à página e às informações necessárias para rastrear a fonte. Essa associação permite que o sistema localize vetores semelhantes e apresente ao usuário o conteúdo textual correspondente.
 
 A recuperação pode ser exata ou aproximada. Na busca exata, a consulta é comparada com todos os vetores do corpus, o que favorece a reprodutibilidade, mas aumenta o custo à medida que a base cresce. Índices de vizinhos mais próximos aproximados reduzem o número de comparações e tornam a consulta mais eficiente em grandes coleções, embora possam deixar de recuperar alguns resultados que apareceriam na busca exata \cite{gao2024survey}.
 
@@ -119,7 +119,7 @@ O sistema utiliza PostgreSQL 17.11 com pgvector 0.8.7 \cite{postgresql,pgvector}
   \node[fluxobox] (question) at (0,-0.5) {Pergunta\\do usuário};
   \node[fluxobox] (qembed) at (3.6,-0.5) {Mesmo modelo de\\\textit{embedding}};
   \node[databox] (qvector) at (7.2,-0.5) {Vetor\\da consulta};
-  \node[resultbox] (topk) at (14.7,0.55) {Trechos Top-$k$\\com proveniência};
+  \node[resultbox] (topk) at (14.7,0.55) {Fragmentos Top-$k$\\com proveniência};
   \draw[flowarrow] (chunk) -- (embed);
   \draw[flowarrow] (embed) -- (vector);
   \draw[flowarrow] (vector.east) -- (db.north west);
@@ -134,7 +134,7 @@ O sistema utiliza PostgreSQL 17.11 com pgvector 0.8.7 \cite{postgresql,pgvector}
 \end{minipage}
 \end{figure}
 
-A linha de base emprega busca exata, sem índice aproximado. O pgvector compara a consulta com todos os vetores e ordena os resultados pelo operador de distância de cosseno. Para o tamanho atual do corpus, essa escolha apresentou latência compatível com o uso local e elimina a perda de revocação que poderia ser introduzida por aproximação. Índices como HNSW somente serão considerados se medições futuras demonstrarem necessidade de reduzir a latência sem comprometer a qualidade da recuperação.
+A linha de base emprega busca exata, sem índice aproximado. O pgvector compara a consulta com todos os vetores e ordena os resultados pelo operador de distância de cosseno. Para o tamanho atual do corpus, essa escolha apresentou latência compatível com o uso local e elimina a perda de revocação que poderia ser introduzida por aproximação.
 
 \section{Grafos de conhecimento e consultas relacionais}
 
@@ -177,9 +177,9 @@ A arquitetura implementada encaminha perguntas diferentes para mecanismos adequa
 
 \section{Chunking}
 
-\textit{Chunking} é o processo de dividir um documento em unidades menores que possam ser individualmente representadas e recuperadas. Em trabalhos científicos, a indexação do documento completo pode produzir uma representação excessivamente geral, dificultando a localização de uma passagem específica. A divisão em trechos aproxima a unidade de recuperação do conteúdo necessário para responder a uma consulta.
+\textit{Chunking} é o processo de dividir um documento em unidades menores que possam ser individualmente representadas e recuperadas. Em trabalhos científicos, a indexação do documento completo pode produzir uma representação excessivamente geral, dificultando a localização de uma passagem específica. A divisão em fragmentos aproxima a unidade de recuperação do conteúdo necessário para responder a uma consulta.
 
-O tamanho dos trechos envolve um compromisso. Trechos muito curtos podem perder informações necessárias à interpretação, enquanto trechos muito longos podem misturar assuntos diferentes e ocupar uma parcela excessiva da janela de contexto da LLM. A sobreposição entre trechos procura reduzir perdas nas fronteiras da segmentação, repetindo parte do texto anterior na unidade seguinte \cite{gao2024survey}.
+O tamanho dos fragmentos envolve um compromisso. Fragmentos muito curtos podem perder informações necessárias à interpretação, enquanto fragmentos muito longos podem misturar assuntos diferentes e ocupar uma parcela excessiva da janela de contexto da LLM. A sobreposição entre fragmentos procura reduzir perdas nas fronteiras da segmentação, repetindo parte do texto anterior na unidade seguinte \cite{gao2024survey}.
 
 Na configuração implementada, os documentos são segmentados com alvo de 450 unidades lexicais Unicode, sobreposição desejada de 75 e limite máximo configurado de 520. A segmentação procura encerrar o fragmento em limites de sentença e preserva página, posições inicial e final e hash do texto. Foram produzidos 7.276 fragmentos, com média de 335,41 unidades lexicais e máximo observado de 450. A auditoria por intervalos confirmou cobertura integral do texto normalizado, sem identificadores duplicados.
 
@@ -189,38 +189,37 @@ A escolha equilibra especificidade e contexto. Fragmentos menores favorecem a lo
 
 \textit{Retrieval-Augmented Generation} combina um mecanismo de recuperação de informação com um modelo gerador. Na proposta original, informações recuperadas de uma fonte externa são utilizadas para apoiar a geração, permitindo que a resposta considere conteúdos que não precisam estar armazenados nos parâmetros do modelo \cite{lewis2020rag}. A abordagem busca aumentar a fundamentação e permitir a atualização da base documental sem retreinar toda a LLM.
 
-A Figura~\ref{fig:pipeline-rag} apresenta as duas fases do \textit{pipeline}. Na preparação, o sistema valida os PDFs, extrai e segmenta o texto e associa os vetores aos metadados. Na consulta, o BAAI/bge-m3 representa a pergunta, o pgvector recupera os cinco trechos mais próximos e a LLM local produz a resposta com indicação das fontes.
+A Figura~\ref{fig:pipeline-rag} apresenta as três rotas de consulta. A preparação do acervo produz os vetores dos fragmentos e as relações do grafo. O roteador usa a intenção identificada na pergunta para selecionar o mecanismo de consulta. Nas rotas semântica e híbrida, as páginas associadas aos fragmentos selecionados formam o contexto do gerador.
 
 \begin{figure}[!htbp]
 \centering
 \begin{minipage}{0.96\textwidth}
-\caption{Pipeline RAG com as fases de preparação do corpus e consulta}
+\caption{Arquitetura de consulta aos Anais e roteamento das perguntas}
 \label{fig:pipeline-rag}
 \resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[font=\small]
-  \node[font=\bfseries, anchor=west] at (-1.2,2.45) {Preparação do corpus};
-  \node[fluxobox, text width=2.1cm] (pdfs) at (0,1.55) {PDFs\\validados};
-  \node[fluxobox, text width=2.1cm] (extract) at (3.0,1.55) {Extração\\e \textit{chunking}};
-  \node[fluxobox, text width=2.1cm] (embeddings) at (6.0,1.55) {Geração de\\\textit{embeddings}};
-  \node[databox, text width=2.3cm] (index) at (9.1,1.55) {Índice vetorial\\+ metadados};
-  \node[font=\bfseries, anchor=west] at (-1.2,0.25) {Consulta};
-  \node[fluxobox, text width=2.1cm] (question) at (0,-0.65) {Pergunta};
-  \node[fluxobox, text width=2.45cm] (retrieve) at (3.0,-0.65) {Recuperação\\Top-$k$};
-  \node[databox, text width=2.1cm] (context) at (6.0,-0.65) {Contexto\\com fontes};
-  \node[fluxobox, text width=2.1cm] (llm) at (9.0,-0.65) {LLM\\local};
-  \node[resultbox, text width=2.5cm] (answer) at (12.3,-0.65) {Resposta\\fundamentada};
-  \draw[flowarrow] (pdfs) -- (extract);
-  \draw[flowarrow] (extract) -- (embeddings);
-  \draw[flowarrow] (embeddings) -- (index);
-  \draw[flowarrow] (question) -- (retrieve);
-  \draw[flowarrow] (index.south) |- (retrieve.north);
-  \draw[flowarrow] (retrieve) -- (context);
-  \draw[flowarrow] (context) -- (llm);
-  \draw[flowarrow] (llm) -- (answer);
-\end{tikzpicture}%
+\begin{tikzpicture}[font=\small, every node/.style={align=center},
+    rota/.style={fluxobox, text width=3.25cm, minimum height=1.0cm},
+    etapa/.style={databox, text width=3.25cm, minimum height=1.1cm}]
+  \node[rota, text width=5.3cm] (router) at (0,1.3) {Pergunta em linguagem natural\\Roteador de consultas};
+  \node[rota] (s) at (-4.2,-0.45) {Semântica};
+  \node[rota] (h) at (0,-0.45) {Híbrida};
+  \node[rota] (g) at (4.2,-0.45) {Estrutural};
+  \node[etapa] (sc) at (-4.2,-2.1) {Busca vetorial no\\acervo completo};
+  \node[etapa] (hc) at (0,-2.1) {Filtro pelo grafo e\\busca vetorial restrita};
+  \node[etapa] (gc) at (4.2,-2.1) {Consulta SQL\\sobre o grafo};
+  \node[resultbox, text width=6.0cm] (llm) at (-2.1,-4.75) {Páginas de fontes distintas\\Síntese pelo Llama 3 com citações};
+  \node[resultbox, text width=3.25cm] (ans) at (4.2,-4.75) {Resultado\\da consulta SQL};
+  \draw[flowarrow] (router.south) -- ++(0,-0.26) -| (s.north);
+  \draw[flowarrow] (router.south) -- (h.north);
+  \draw[flowarrow] (router.south) -- ++(0,-0.26) -| (g.north);
+  \draw[flowarrow] (s) -- (sc); \draw[flowarrow] (h) -- (hc); \draw[flowarrow] (g) -- (gc);
+  \draw[flowarrow] (sc.south) -- (sc.south |- llm.north);
+  \draw[flowarrow] (hc.south) -- (hc.south |- llm.north);
+  \draw[flowarrow] (gc) -- (ans);
+  \end{tikzpicture}%
 }
 \par\smallskip
-{\setstretch{1}\footnotesize\raggedright\textbf{Fonte:} Elaborada pelo autor com base em \cite{lewis2020rag,gao2024survey}.\par}
+{\setstretch{1}\footnotesize\raggedright\textbf{Fonte:} Elaborada pelo autor a partir da implementação (2026).\par}
 \end{minipage}
 \end{figure}
 

@@ -7,8 +7,17 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 
-ROUTING_VERSION = "query-router-v1.2"
-GRAPH_QUERY_VERSION = "knowledge-graph-query-v1.2"
+ROUTING_VERSION = "query-router-v1.3"
+GRAPH_QUERY_VERSION = "knowledge-graph-query-v1.3"
+
+GESIL_KEY = "gesil sampaio amarante segundo"
+GESIL_ALIASES = (
+    GESIL_KEY,
+    "dr gesil sampaio amarante segundo",
+    "gesil samapaio amarante segundo",
+    "gesil amarante sampaio segundo",
+)
+GESIL_LABEL = "Gesil Sampaio Amarante Segundo"
 
 Route = Literal["semantic", "structural", "hybrid"]
 
@@ -97,7 +106,6 @@ def classify_question(question: str) -> QueryPlan:
             "structural",
             "top_advisors",
             "A pergunta solicita um ranking ou máximo calculado sobre relações de orientação.",
-            {"limit": 10},
         )
 
     if advisor_name:
@@ -112,7 +120,7 @@ def classify_question(question: str) -> QueryPlan:
             "structural",
             "works_by_advisor",
             "A pergunta solicita trabalhos ligados explicitamente a um orientador.",
-            {"advisor_name": advisor_name},
+            {"advisor_name": advisor_name, **({"edition": edition} if edition else {})},
         )
 
     if author_name:
@@ -127,7 +135,7 @@ def classify_question(question: str) -> QueryPlan:
             "structural",
             "works_by_author",
             "A pergunta solicita os trabalhos ligados explicitamente ao autor principal.",
-            {"author_name": author_name},
+            {"author_name": author_name, **({"edition": edition} if edition else {})},
         )
 
     if "curso" in normalized and any(
@@ -137,7 +145,6 @@ def classify_question(question: str) -> QueryPlan:
             "structural",
             "top_courses",
             "A pergunta solicita um ranking de cursos por quantidade de trabalhos.",
-            {"limit": 10},
         )
 
     if edition is None and has_count_cue and any(
@@ -149,15 +156,17 @@ def classify_question(question: str) -> QueryPlan:
             "A pergunta solicita uma distribuição ou comparação integral entre as edições.",
         )
 
-    if edition is not None and has_count_cue:
+    if edition is not None and not course_name and (
+        has_count_cue or ("trabalho" in normalized and not has_content_cue)
+    ):
         return QueryPlan(
             "structural",
             "works_by_edition",
-            "A pergunta solicita uma contagem exata de trabalhos de uma edição.",
+            "A pergunta solicita os trabalhos registrados em uma edição.",
             {"edition": edition},
         )
 
-    if edition is not None and has_content_cue:
+    if edition is not None and has_content_cue and not course_name:
         return QueryPlan(
             "hybrid",
             "semantic_by_edition",
@@ -177,7 +186,7 @@ def classify_question(question: str) -> QueryPlan:
             "structural",
             "works_by_course",
             "A pergunta solicita trabalhos vinculados explicitamente a um curso.",
-            {"course_name": course_name},
+            {"course_name": course_name, **({"edition": edition} if edition else {})},
         )
 
     if has_count_cue and any(term in normalized for term in ("anais", "corpus", "base")):
@@ -193,72 +202,6 @@ def classify_question(question: str) -> QueryPlan:
         "A pergunta solicita evidências presentes no conteúdo textual dos trabalhos.",
     )
 
-
-TOP_ADVISORS_SQL = """SELECT advisor_entity_id AS entity_id,
-       advisor_name AS label,
-       work_count
-FROM knowledge_graph_advisor_work_counts
-ORDER BY work_count DESC, advisor_name
-LIMIT %(limit)s"""
-
-TOP_COURSES_SQL = """SELECT c.entity_id,
-       c.label,
-       count(DISTINCT r.source_document_sha256) AS work_count
-FROM knowledge_graph_relations r
-JOIN knowledge_graph_entities c ON c.entity_id = r.target_entity_id
-WHERE r.relation_type = 'ASSOCIATED_WITH_COURSE'
-GROUP BY c.entity_id, c.label
-ORDER BY work_count DESC, c.label
-LIMIT %(limit)s"""
-
-WORKS_BY_EDITION_SQL = """SELECT e.entity_id,
-       e.label,
-       count(DISTINCT r.source_document_sha256) AS work_count
-FROM knowledge_graph_relations r
-JOIN knowledge_graph_entities e ON e.entity_id = r.target_entity_id
-WHERE r.relation_type = 'PRESENTED_IN'
-  AND e.canonical_key = %(edition)s
-GROUP BY e.entity_id, e.label"""
-
-WORKS_PER_EDITION_SQL = """SELECT e.entity_id,
-       e.canonical_key AS edition,
-       e.label,
-       count(DISTINCT r.source_document_sha256) AS work_count
-FROM knowledge_graph_relations r
-JOIN knowledge_graph_entities e ON e.entity_id = r.target_entity_id
-WHERE r.relation_type = 'PRESENTED_IN'
-GROUP BY e.entity_id, e.canonical_key, e.label
-ORDER BY e.canonical_key::integer"""
-
-WORKS_BY_ADVISOR_SQL = """SELECT p.entity_id,
-       p.label,
-       count(DISTINCT r.source_document_sha256) AS work_count
-FROM knowledge_graph_relations r
-JOIN knowledge_graph_entities p ON p.entity_id = r.target_entity_id
-WHERE r.relation_type = 'ADVISED_BY'
-  AND p.canonical_key LIKE %(advisor_pattern)s
-GROUP BY p.entity_id, p.label
-ORDER BY work_count DESC, p.label"""
-
-WORKS_BY_AUTHOR_SQL = """SELECT p.entity_id,
-       p.label,
-       count(DISTINCT r.source_document_sha256) AS work_count
-FROM knowledge_graph_relations r
-JOIN knowledge_graph_entities p ON p.entity_id = r.target_entity_id
-WHERE r.relation_type = 'AUTHORED_BY'
-  AND p.canonical_key LIKE %(author_pattern)s
-GROUP BY p.entity_id, p.label
-ORDER BY work_count DESC, p.label"""
-
-WORKS_BY_COURSE_SQL = """SELECT c.entity_id,
-       c.label,
-       count(DISTINCT r.source_document_sha256) AS work_count
-FROM knowledge_graph_relations r
-JOIN knowledge_graph_entities c ON c.entity_id = r.target_entity_id
-WHERE r.relation_type = 'ASSOCIATED_WITH_COURSE'
-  AND c.canonical_key LIKE %(course_pattern)s
-GROUP BY c.entity_id, c.label
-ORDER BY work_count DESC, c.label"""
 
 CORPUS_SUMMARY_SQL = """SELECT
     (SELECT count(*) FROM documents) AS documents,
@@ -278,7 +221,7 @@ JOIN knowledge_graph_entities w ON w.entity_id = r.source_entity_id
 WHERE r.relation_type = %(relation_type)s
   AND r.target_entity_id = %(entity_id)s
 ORDER BY d.edition, d.participant_name, d.sha256
-LIMIT %(source_limit)s"""
+"""
 
 EDITION_SOURCES_SQL = """SELECT DISTINCT
        d.sha256 AS document_sha256,
@@ -291,23 +234,66 @@ JOIN knowledge_graph_entities w ON w.entity_id = r.source_entity_id
 WHERE r.relation_type = 'PRESENTED_IN'
   AND r.target_entity_id = %(entity_id)s
 ORDER BY d.participant_name, d.sha256
-LIMIT %(source_limit)s"""
+"""
 
 
-def _canonical_pattern(value: str) -> str:
-    return "%" + normalize_question(value) + "%"
+ENTITY_LOOKUP = {
+    "works_by_advisor": ("ADVISED_BY", "advisor_name", "Orientação"),
+    "works_by_author": ("AUTHORED_BY", "author_name", "Participante principal"),
+    "works_by_course": ("ASSOCIATED_WITH_COURSE", "course_name", "Curso"),
+}
+
+ENTITY_KEY = """CASE WHEN p.entity_type = 'person' AND p.canonical_key = ANY(%(aliases)s)
+    THEN %(official_name)s ELSE p.canonical_key END"""
+ENTITY_LABEL = """CASE WHEN p.entity_type = 'person' AND p.canonical_key = ANY(%(aliases)s)
+    THEN %(official_label)s ELSE p.label END"""
+
+MATCHED_WORKS_SQL = f"""SELECT DISTINCT
+    {ENTITY_KEY} AS entity_key, {ENTITY_LABEL} AS label,
+    d.sha256 AS document_sha256, d.edition, d.participant_name, w.label AS document_title
+FROM knowledge_graph_relations r
+JOIN knowledge_graph_entities p ON p.entity_id = r.target_entity_id
+JOIN knowledge_graph_entities w ON w.entity_id = r.source_entity_id
+JOIN documents d ON d.sha256 = r.source_document_sha256
+WHERE r.relation_type = %(relation)s AND {ENTITY_KEY} LIKE %(pattern)s
+    AND (%(edition)s::smallint IS NULL OR d.edition = %(edition)s)
+ORDER BY d.edition, d.participant_name, d.sha256, entity_key, label"""
 
 
 def _serialize_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [{key: value for key, value in row.items()} for row in rows]
+    return [dict(row) for row in rows]
 
 
-def _sources_for_entity(conn: Any, entity_id: str, relation_type: str) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        ENTITY_SOURCES_SQL,
-        {"entity_id": entity_id, "relation_type": relation_type, "source_limit": 10},
-    ).fetchall()
-    return _serialize_rows(rows)
+def _matched_works(conn: Any, relation: str, name: str = "", edition: int | None = None) -> list[dict[str, Any]]:
+    key = normalize_question(name)
+    if key in GESIL_ALIASES:
+        key = GESIL_KEY
+    params = {
+        "relation": relation, "pattern": f"%{key}%", "edition": edition,
+        "aliases": list(GESIL_ALIASES), "official_name": GESIL_KEY, "official_label": GESIL_LABEL,
+    }
+    return _serialize_rows(conn.execute(MATCHED_WORKS_SQL, params).fetchall())
+
+
+def _unique_works(works: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return list({work["document_sha256"]: work for work in works}.values())
+
+
+def _summaries(works: list[dict[str, Any]], role: str) -> list[dict[str, Any]]:
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for work in works:
+        groups.setdefault(work["entity_key"], []).append(work)
+    results = []
+    for group in groups.values():
+        editions: dict[int, int] = {}
+        for work in _unique_works(group):
+            number = int(work["edition"])
+            editions[number] = editions.get(number, 0) + 1
+        results.append({
+            "label": group[0]["label"], "role": role,
+            "work_count": sum(editions.values()), "editions": editions,
+        })
+    return sorted(results, key=lambda row: (-row["work_count"], row["label"]))
 
 
 def execute_structural_query(conn: Any, plan: QueryPlan) -> GraphQueryResult:
@@ -315,146 +301,58 @@ def execute_structural_query(conn: Any, plan: QueryPlan) -> GraphQueryResult:
         raise ValueError("O plano informado não é estrutural")
     started = time.perf_counter()
     sources: list[dict[str, Any]] = []
+    sql_text = MATCHED_WORKS_SQL
+    edition = plan.parameters.get("edition")
+    query_identifier = f"graph.{plan.intent}.v3"
 
-    if plan.intent == "top_advisors":
-        sql_text = TOP_ADVISORS_SQL
-        rows = conn.execute(sql_text, {"limit": int(plan.parameters.get("limit", 10))}).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            first = serialized[0]
-            sources = _sources_for_entity(conn, first["entity_id"], "ADVISED_BY")
-            answer = (
-                f"O orientador com maior número de trabalhos no grafo é {first['label']}, "
-                f"com {first['work_count']} trabalhos distintos. A contagem foi obtida "
-                "diretamente das relações ADVISED_BY, sem geração ou estimativa da LLM."
-            )
-        else:
-            answer = "Não foram encontradas relações de orientação no grafo."
-        query_identifier = "graph.top_advisors.v1"
+    if plan.intent in ("top_advisors", "top_courses"):
+        advisors = plan.intent == "top_advisors"
+        relation, role = ("ADVISED_BY", "Orientação") if advisors else ("ASSOCIATED_WITH_COURSE", "Curso")
+        works = _matched_works(conn, relation)
+        sources = _unique_works(works)
+        serialized = _summaries(works, role)
+        heading = "Orientadores" if advisors else "Cursos"
+        ranking = "\n".join(
+            f"{position}. {row['label']} ({row['work_count']} trabalhos)"
+            for position, row in enumerate(serialized, start=1)
+        )
+        answer = f"{heading} por quantidade de trabalhos no corpus:\n{ranking}" if ranking else (
+            "Nenhum vínculo encontrado no grafo."
+        )
 
-    elif plan.intent == "top_courses":
-        sql_text = TOP_COURSES_SQL
-        rows = conn.execute(sql_text, {"limit": int(plan.parameters.get("limit", 10))}).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            first = serialized[0]
-            sources = _sources_for_entity(conn, first["entity_id"], "ASSOCIATED_WITH_COURSE")
-            ranking = "; ".join(
-                f"{position}. {row['label']} ({row['work_count']} trabalhos)"
-                for position, row in enumerate(serialized, start=1)
-            )
-            answer = f"Os cursos com mais trabalhos identificados são: {ranking}."
-        else:
-            answer = "Não foram encontrados cursos associados aos trabalhos."
-        query_identifier = "graph.top_courses.v2"
+    elif plan.intent in ("works_by_edition", "works_per_edition"):
+        sources = _unique_works(_matched_works(conn, "PRESENTED_IN", edition=edition))
+        serialized = _summaries(sources, "Edição")
+        for row in serialized:
+            row["edition"] = str(next(iter(row["editions"])))
+        serialized.sort(key=lambda row: int(row["edition"]))
+        distribution = "; ".join(f"{row['label']}: {row['work_count']}" for row in serialized)
+        answer = f"{len(sources)} trabalhos distintos no grafo. Por edição: {distribution}." if sources else (
+            "Nenhum trabalho encontrado para as edições consultadas."
+        )
 
-    elif plan.intent == "works_by_edition":
-        sql_text = WORKS_BY_EDITION_SQL
-        rows = conn.execute(sql_text, {"edition": str(plan.parameters["edition"])}).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            first = serialized[0]
-            source_rows = conn.execute(
-                EDITION_SOURCES_SQL,
-                {"entity_id": first["entity_id"], "source_limit": 10},
-            ).fetchall()
-            sources = _serialize_rows(source_rows)
-            answer = (
-                f"A {first['label']} possui {first['work_count']} trabalhos distintos "
-                "registrados no grafo."
-            )
+    elif plan.intent in ENTITY_LOOKUP:
+        relation, parameter, role = ENTITY_LOOKUP[plan.intent]
+        name = str(plan.parameters[parameter])
+        works = _matched_works(conn, relation, name, edition)
+        prefix = ""
+        if not works and relation == "AUTHORED_BY":
+            prefix = "Nenhum trabalho encontrado com o nome informado como participante principal."
+            works = _matched_works(conn, "ADVISED_BY", name, edition)
+            role = "Orientação"
+        sources = _unique_works(works)
+        serialized = _summaries(works, role)
+        lines = []
+        for row in serialized:
+            distribution = "; ".join(f"edição {n}: {count}" for n, count in row["editions"].items())
+            lines.append(f"{row['role']} • {row['label']}: {row['work_count']} trabalhos ({distribution}).")
+        if sources:
+            answer = "\n".join(filter(None, [
+                prefix, f"{len(sources)} trabalhos distintos encontrados. Todos os títulos e PDFs estão na lista de fontes.",
+                *lines,
+            ]))
         else:
-            answer = f"Não foram encontrados trabalhos para a edição {plan.parameters['edition']}."
-        query_identifier = "graph.works_by_edition.v1"
-
-    elif plan.intent == "works_per_edition":
-        sql_text = WORKS_PER_EDITION_SQL
-        rows = conn.execute(sql_text).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            total = sum(int(row["work_count"]) for row in serialized)
-            largest = max(serialized, key=lambda row: int(row["work_count"]))
-            distribution = "; ".join(
-                f"{row['label']}: {row['work_count']} trabalhos" for row in serialized
-            )
-            answer = (
-                f"A distribuição integral do corpus é: {distribution}. "
-                f"O total é {total} trabalhos, e {largest['label']} apresenta a maior "
-                f"quantidade, com {largest['work_count']} trabalhos."
-            )
-        else:
-            answer = "Não foram encontradas relações entre trabalhos e edições no grafo."
-        query_identifier = "graph.works_per_edition.v1"
-
-    elif plan.intent == "works_by_advisor":
-        sql_text = WORKS_BY_ADVISOR_SQL
-        rows = conn.execute(
-            sql_text,
-            {"advisor_pattern": _canonical_pattern(str(plan.parameters["advisor_name"]))},
-        ).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            first = serialized[0]
-            sources = _sources_for_entity(conn, first["entity_id"], "ADVISED_BY")
-            editions = sorted({int(source["edition"]) for source in sources})
-            titles = "; ".join(
-                f"{source['document_title']} (Edição {source['edition']})" for source in sources
-            )
-            answer = (
-                f"{first['label']} está associado(a) a {first['work_count']} trabalhos distintos "
-                f"pela relação ADVISED_BY, nas edições {', '.join(str(value) for value in editions)}. "
-                f"Trabalhos exibidos: {titles}."
-            )
-        else:
-            answer = (
-                "Não foi encontrado um orientador correspondente ao nome informado. "
-                "A busca utiliza o nome normalizado armazenado no grafo."
-            )
-        query_identifier = "graph.works_by_advisor.v1"
-
-    elif plan.intent == "works_by_author":
-        sql_text = WORKS_BY_AUTHOR_SQL
-        rows = conn.execute(
-            sql_text,
-            {"author_pattern": _canonical_pattern(str(plan.parameters["author_name"]))},
-        ).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            first = serialized[0]
-            sources = _sources_for_entity(conn, first["entity_id"], "AUTHORED_BY")
-            editions = sorted({int(source["edition"]) for source in sources})
-            titles = "; ".join(
-                f"{source['document_title']} (Edição {source['edition']})" for source in sources
-            )
-            answer = (
-                f"{first['label']} apresentou {first['work_count']} trabalhos no corpus, "
-                f"nas edições {', '.join(str(value) for value in editions)}: {titles}."
-            )
-        else:
-            answer = (
-                "Não foi encontrado um autor principal correspondente ao nome informado. "
-                "A consulta utiliza a relação AUTHORED_BY e o nome normalizado do participante principal."
-            )
-        query_identifier = "graph.works_by_author.v1"
-
-    elif plan.intent == "works_by_course":
-        sql_text = WORKS_BY_COURSE_SQL
-        rows = conn.execute(
-            sql_text,
-            {"course_pattern": _canonical_pattern(str(plan.parameters["course_name"]))},
-        ).fetchall()
-        serialized = _serialize_rows(rows)
-        if serialized:
-            first = serialized[0]
-            sources = _sources_for_entity(conn, first["entity_id"], "ASSOCIATED_WITH_COURSE")
-            answer = (
-                f"O curso {first['label']} está associado a {first['work_count']} trabalhos "
-                f"distintos no grafo. A interface apresenta {len(sources)} documentos de exemplo "
-                "com seus títulos e edições; a contagem considera todos os documentos relacionados."
-            )
-        else:
-            answer = "Não foi encontrado um curso correspondente ao nome informado."
-        query_identifier = "graph.works_by_course.v1"
+            answer = prefix or f"Nenhum trabalho encontrado para o vínculo de {role.lower()} informado."
 
     elif plan.intent == "corpus_summary":
         sql_text = CORPUS_SUMMARY_SQL
@@ -494,34 +392,9 @@ def resolve_hybrid_scope(conn: Any, plan: QueryPlan) -> list[str] | None:
             (str(plan.parameters["edition"]),),
         ).fetchall()
         return [str(row["document_sha256"]).strip() for row in rows]
-    if plan.intent == "semantic_by_advisor":
-        rows = conn.execute(
-            """SELECT DISTINCT r.source_document_sha256 AS document_sha256
-               FROM knowledge_graph_relations r
-               JOIN knowledge_graph_entities p ON p.entity_id = r.target_entity_id
-               WHERE r.relation_type = 'ADVISED_BY'
-                 AND p.canonical_key LIKE %s""",
-            (_canonical_pattern(str(plan.parameters["advisor_name"])),),
-        ).fetchall()
-        return [str(row["document_sha256"]).strip() for row in rows]
-    if plan.intent == "semantic_by_author":
-        rows = conn.execute(
-            """SELECT DISTINCT r.source_document_sha256 AS document_sha256
-               FROM knowledge_graph_relations r
-               JOIN knowledge_graph_entities p ON p.entity_id = r.target_entity_id
-               WHERE r.relation_type = 'AUTHORED_BY'
-                 AND p.canonical_key LIKE %s""",
-            (_canonical_pattern(str(plan.parameters["author_name"])),),
-        ).fetchall()
-        return [str(row["document_sha256"]).strip() for row in rows]
-    if plan.intent == "semantic_by_course":
-        rows = conn.execute(
-            """SELECT DISTINCT r.source_document_sha256 AS document_sha256
-               FROM knowledge_graph_relations r
-               JOIN knowledge_graph_entities c ON c.entity_id = r.target_entity_id
-               WHERE r.relation_type = 'ASSOCIATED_WITH_COURSE'
-                 AND c.canonical_key LIKE %s""",
-            (_canonical_pattern(str(plan.parameters["course_name"])),),
-        ).fetchall()
-        return [str(row["document_sha256"]).strip() for row in rows]
+    lookup = ENTITY_LOOKUP.get(plan.intent.replace("semantic_", "works_", 1))
+    if lookup:
+        relation, parameter, _ = lookup
+        works = _matched_works(conn, relation, str(plan.parameters[parameter]), plan.parameters.get("edition"))
+        return [str(work["document_sha256"]).strip() for work in _unique_works(works)]
     return None

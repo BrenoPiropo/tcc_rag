@@ -3,12 +3,13 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from rag_anais.graph_queries import classify_question
+from rag_anais.graph_queries import GESIL_KEY, classify_question, execute_structural_query
 
 
 class QueryRoutingTests(unittest.TestCase):
@@ -90,6 +91,22 @@ class QueryRoutingTests(unittest.TestCase):
     def test_corpus_summary_is_structural(self) -> None:
         plan = classify_question("Quantos trabalhos existem na base dos Anais?")
         self.assertEqual((plan.route, plan.intent), ("structural", "corpus_summary"))
+
+    def test_advisor_lists_all_sources_and_counts_later_editions(self) -> None:
+        conn = Mock()
+        works = [
+            {"entity_key": GESIL_KEY, "label": "Gesil Sampaio Amarante Segundo",
+             "document_sha256": str(number), "edition": edition}
+            for number, edition in enumerate([3] * 10 + [4, 5])
+        ]
+        conn.execute.return_value.fetchall.return_value = works + [works[-1]]
+        plan = classify_question("Quais trabalhos foram orientados por Gesil Sampaio Amarante Segundo?")
+
+        result = execute_structural_query(conn, plan)
+
+        self.assertEqual(len(result.sources), 12)
+        self.assertEqual(result.rows[0]["editions"], {3: 10, 4: 1, 5: 1})
+        self.assertNotIn("LIMIT", result.sql_text)
 
 
 if __name__ == "__main__":

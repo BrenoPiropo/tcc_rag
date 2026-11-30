@@ -53,7 +53,7 @@ parâmetros, consulta, duração e vínculo com a recuperação. A validação c
 
 ## Monografia e defesa
 
-- [Monografia em PDF](output/pdf/TCC_Anais_SIC_UESC_RAG.pdf) e [fontes LaTeX](docs/monografia/LEIAME.md).
+- [Monografia em PDF com o Apêndice A](output/pdf/TCC_Anais_SIC_UESC_RAG.pdf) e [fontes LaTeX](docs/monografia/LEIAME.md).
 - [Apresentação da defesa em PowerPoint](output/pptx/Defesa_TCC_RAG_Anais_SIC_UESC.pptx), com notas de fala e roteiro de 15 minutos.
 - [Protótipo do Observatório SIC UESC](docs/prototipos/observatorio_sic_uesc.html), com painel institucional e consulta pública.
 - [Dados da avaliação](docs/evidencias/README.md), com julgamentos de relevância, avaliação da geração e validação do grafo.
@@ -201,7 +201,7 @@ $steps = @(
     '008_embeddings_schema.sql', '010_import_corpus_embeddings.sql',
     '011_retrieval_evaluation_schema.sql', '012_generated_answers_schema.sql',
     '013_generation_evaluation_schema.sql', '015_knowledge_graph_schema.sql',
-    '016_query_routing_schema.sql'
+    '016_query_routing_schema.sql', '017_provenance_integrity.sql'
 )
 foreach ($step in $steps) {
     Get-Content -LiteralPath "sql/$step" -Raw -Encoding utf8 |
@@ -212,7 +212,9 @@ foreach ($step in $steps) {
 `003/004` preparam e carregam documentos e páginas, `005/007` carregam
 fragmentos e `008/010` armazenam modelos e vetores em `vector(1024)`.
 `011–013` criam as tabelas de execução, resultados e avaliação. `015/016`
-preparam o grafo e o registro das rotas. `006/009` importam somente amostras
+preparam o grafo e o registro das rotas. `017` vincula as citações à execução e ao
+fragmento exato da recuperação e vincula a evidência do grafo à página de origem.
+`006/009` importam somente amostras
 com os CSVs correspondentes em `/tmp`. `014` depende dos identificadores
 históricos de respostas e é reservado ao banco que preserva essas respostas.
 
