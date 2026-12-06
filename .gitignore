@@ -10,3 +10,15 @@ artifacts/*
 logs/*
 !logs/README.md
 
+
+# Materiais locais da monografia e arquivos gerados
+/docs/**
+!/docs/gerar_*.py
+!/docs/prototipos/
+!/docs/prototipos/*.html
+/output/
+/evaluation/
+/tmp/
+*.pdf
+*.docx
+*.pptx

@@ -51,13 +51,6 @@ Cada decisão é registrada em `query_route_runs`, com versão, intenção,
 parâmetros, consulta, duração e vínculo com a recuperação. A validação confirmou
 7.628 entidades, 15.717 relações e doze testes unitários aprovados.
 
-## Monografia e defesa
-
-- [Monografia em PDF com o Apêndice A](output/pdf/TCC_Anais_SIC_UESC_RAG.pdf) e [fontes LaTeX](docs/monografia/LEIAME.md).
-- [Apresentação da defesa em PowerPoint](output/pptx/Defesa_TCC_RAG_Anais_SIC_UESC.pptx), com notas de fala e roteiro de 15 minutos.
-- [Protótipo do Observatório SIC UESC](docs/prototipos/observatorio_sic_uesc.html), com painel institucional e consulta pública.
-- [Dados da avaliação](docs/evidencias/README.md), com julgamentos de relevância, avaliação da geração e validação do grafo.
-
 ## Protocolo de reprodução
 
 A subseção “Arquivos e ordem de reprodução” do TCC resume o fluxo científico. Este protocolo descreve a
@@ -268,8 +261,7 @@ Confira as cinco perguntas estruturais em
 das rotas está em `scripts/validate_graph_query_integration.py`. Para a
 avaliação temática, use as dez perguntas do TCC, julgue os vinte primeiros
 resultados por pergunta e use os critérios registrados no trabalho para
-calcular Recall@5 condicionado ao pool@20 e MRR. A avaliação da geração segue
-o [protocolo de julgamento humano](docs/protocolo_avaliacao_geracao_v1.md).
+calcular Recall@5 condicionado ao pool@20 e MRR. Na geração, confira se cada afirmação está sustentada pela fonte citada.
 Uma reconstrução do banco exige novos julgamentos ou a restauração dos
 julgamentos congelados. Os scripts `prepare_recall_pool20.py` e
 `export_recall_pool20.py` foram escritos para a avaliação histórica,
