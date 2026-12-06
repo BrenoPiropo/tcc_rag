@@ -22,3 +22,4 @@ logs/*
 *.pdf
 *.docx
 *.pptx
+!/Monografia_final_breno_goncalves_piropo.pdf
